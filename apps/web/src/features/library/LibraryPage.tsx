@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { LangText } from '../../components/Bdi';
 import { Icon } from '../../components/Icon';
+import { SectionTabs } from '../../components/SectionTabs';
 import { Button, IconButton, ProgressBar } from '../../components/ui';
 import { booksKey, useBooks } from '../../data/books';
 import { api, type BookSummary, type ExportMode, errataUrl, exportUrl, offlineExportUrl } from '../../lib/api';
@@ -24,7 +25,7 @@ export function LibraryPage() {
   return (
     <div className="min-h-dvh bg-bg">
       <header className="border-b border-border bg-panel">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-5 py-4">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-5 py-4">
           <span className="inline-flex size-9 items-center justify-center rounded-lg bg-accent text-on-accent">
             <Icon name="book" />
           </span>
@@ -32,6 +33,7 @@ export function LibraryPage() {
             <p className="text-lg font-bold">{t('app.name')}</p>
             <p className="text-xs text-muted">{t('library.subtitle')}</p>
           </div>
+          <SectionTabs />
           <div className="ms-auto flex items-center gap-3">
             <span className="hidden items-center gap-1.5 text-xs text-muted sm:inline-flex" data-testid="api-status">
               <span className={`size-2 rounded-full ${health.isSuccess ? 'bg-success' : 'bg-border'}`} />

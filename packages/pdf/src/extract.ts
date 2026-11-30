@@ -141,7 +141,7 @@ function imageBoxes(ops: { fnArray: number[]; argsArray: unknown[] }, pageHeight
   return boxes;
 }
 
-async function extractPage(page: PdfPage, index: number, rtl = false): Promise<PageData> {
+export async function extractPage(page: PdfPage, index: number, rtl = false): Promise<PageData> {
   const viewport = page.getViewport({ scale: 1 });
   const height = viewport.height;
   const content = await page.getTextContent();
@@ -185,7 +185,7 @@ async function extractPage(page: PdfPage, index: number, rtl = false): Promise<P
   };
 }
 
-const textLength = (p: PageData) => p.lines.reduce((n, l) => n + l.text.length, 0);
+export const textLength = (p: PageData) => p.lines.reduce((n, l) => n + l.text.length, 0);
 
 /** Filled paths on a text-less page above which its "text" is glyph outlines (a page printed as drawings). */
 export const OUTLINED_TEXT_MIN_PATHS = 300;

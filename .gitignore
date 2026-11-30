@@ -25,3 +25,6 @@ coverage/
 .DS_Store
 Thumbs.db
 *.log
+
+# Reference screenshots of a third-party site (study lessons, ADR-049): local only
+/docs/study-lessons/reference/

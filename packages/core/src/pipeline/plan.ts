@@ -81,6 +81,8 @@ export const TASK_PRIORITY: Record<AgentTask, number> = {
   /** Asked for directly by the cover studio, never queued; here to complete the map. */
   cover_design: 900,
   cover_blurb: 900,
+  /** Asked for directly by the lessons module (ADR-049), never queued. */
+  lesson_map: 900,
 };
 export const PRIORITY_BOOST = 500;
 

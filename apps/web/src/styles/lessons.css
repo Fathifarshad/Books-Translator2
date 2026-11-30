@@ -1,0 +1,99 @@
+/*
+ * «درسنامه آموزشی» brand tokens (BRAND_GUIDE §2, ADR-049), scoped to the module: the app shell keeps its own look.
+ * Background, surface, border and text come from the shell (tokens.css), so the themes keep working.
+ */
+[data-module="lessons"] {
+  --sl-primary: #1f4e9c;
+  --sl-primary-hover: #163a75;
+  --sl-primary-soft: #eef3fb;
+  --sl-on-primary: #ffffff;
+  --sl-accent: #d7263d;
+  --sl-ipa: #475569;
+
+  --sl-note-bg: #fff8e6;
+  --sl-note-edge: #e0a526;
+  --sl-tip-bg: #eef3fb;
+  --sl-tip-edge: #c9d8f2;
+  --sl-warning-bg: #fdeeee;
+  --sl-warning-edge: #e5484d;
+  --sl-success-bg: #eaf6f0;
+  --sl-success-edge: #bfe3cf;
+
+  --sl-ready: #1e8e5a;
+  --sl-draft: #b7791f;
+  --sl-building: #1f4e9c;
+
+  --sl-font-target: "Literata Variable", "Literata", "Source Serif 4", "Noto Serif", Georgia, serif;
+}
+
+[data-theme="dark"] [data-module="lessons"] {
+  --sl-primary: #7ea6e8;
+  --sl-primary-hover: #a3c0f0;
+  --sl-primary-soft: rgb(31 78 156 / 0.22);
+  --sl-on-primary: #14161a;
+  --sl-accent: #ff6b7d;
+  --sl-ipa: #a7b4c6;
+
+  --sl-note-bg: rgb(224 165 38 / 0.12);
+  --sl-tip-bg: rgb(31 78 156 / 0.18);
+  --sl-tip-edge: #3d5d92;
+  --sl-warning-bg: rgb(229 72 77 / 0.12);
+  --sl-success-bg: rgb(30 142 90 / 0.14);
+  --sl-success-edge: #2f7d55;
+
+  --sl-ready: #4cc38a;
+  --sl-draft: #e0a44a;
+  --sl-building: #7ea6e8;
+}
+
+[data-module="lessons"] :focus-visible {
+  outline-color: var(--sl-primary);
+}
+
+/* Target-language text (BRAND_GUIDE §3): serif, always isolated as an LTR run by <bdi dir="ltr">. */
+[data-module="lessons"] .sl-target {
+  font-family: var(--sl-font-target);
+}
+
+/* The book badge: a small red label such as «TAXI 1». */
+[data-module="lessons"] .sl-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+  background: var(--sl-accent);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding-block: 2px;
+  padding-inline: 6px;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+[data-module="lessons"] .sl-btn-primary {
+  background: var(--sl-primary);
+  color: var(--sl-on-primary);
+}
+
+[data-module="lessons"] .sl-btn-primary:hover:not(:disabled) {
+  background: var(--sl-primary-hover);
+}
+
+[data-module="lessons"] .sl-tip {
+  background: var(--sl-tip-bg);
+  border: 1px solid var(--sl-tip-edge);
+  border-radius: 8px;
+}
+
+[data-module="lessons"] .sl-warning {
+  background: var(--sl-warning-bg);
+  border-inline-start: 3px solid var(--sl-warning-edge);
+  border-radius: 8px;
+}
+
+[data-module="lessons"] .sl-success {
+  background: var(--sl-success-bg);
+  border: 1px solid var(--sl-success-edge);
+  border-radius: 8px;
+}

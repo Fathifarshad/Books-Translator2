@@ -22,7 +22,7 @@ export interface AssistTaskBody {
 }
 
 export async function runAssistTask<
-  T extends 'summary' | 'quiz' | 'speech' | 'translate' | 'cover_design' | 'cover_blurb',
+  T extends 'summary' | 'quiz' | 'speech' | 'translate' | 'cover_design' | 'cover_blurb' | 'lesson_map',
 >(
   providers: ProviderService,
   engine: ProviderId,

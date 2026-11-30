@@ -8,6 +8,8 @@ export * from './layout';
 export * from './lines';
 export * from './merge';
 export * from './outline';
+export * from './page-images';
+export * from './page-images-client';
 export * from './pipeline';
 export * from './similarity';
 export * from './structure';

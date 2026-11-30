@@ -908,3 +908,66 @@ question). The remaining ceiling is the voice model itself; Azure fa-IR (Dilara/
 - **Tests:** `sheet.test.ts` (extras at their layers' places, hidden, placeholder, sheet draws them once), e2e
   `cover-studio.spec.ts` (drag the barcode, hide the price, server copy and printed sheet follow). 744 unit, 57 e2e green.
 - **Stage 4 and ADR-048 are complete.**
+
+## ADR-049 — «درسنامه آموزشی»: a lessons module inside the same app (proposed, phase 0) (2026-11-30)
+
+- **Context:** the owner wants language textbooks (student book, workbook, CD audio) turned into interactive Persian
+  lessons, as a separate section of the app. Requirements: `docs/study-lessons/PRD.md`, look: `BRAND_GUIDE.md`,
+  phases: `SUPER_PROMPT.md`. Plan and findings: `docs/INTEGRATION_PLAN.md`. Status: **proposed** — waits for the owner.
+- **Decisions proposed (each one a deviation from, or a detail missing in, the docs):**
+  - The three documents live in `docs/study-lessons/` because `docs/PRD.md` is already the app's own PRD.
+  - The lesson viewer is plain React in the existing SPA (the app is a local web app, no WebView needed); the same
+    renderer serves the in-app view, the static website (second Vite entry) and the PDF (print route → Edge, as ADR-046).
+  - Prompts in `prompts/lessons/` (golden rule 6), not `study-lessons/prompts/`.
+  - Lesson JSON keys are language-neutral (`tr`, `tr2`, `pron`) instead of `fa`/`en`/`faPron` (golden rule 2).
+  - Progress in a `lesson_progress` table of `data/app.db`, not a `progress.sqlite` per book: one database, one
+    migration system. Book folders stay the source of truth for everything else.
+  - Lesson AI work becomes new tasks of the existing engine layer (`lesson_extract`, `lesson_map`, `lesson_build`,
+    `lesson_feedback`, `word_lookup`), so every engine (Claude Code, agent, Gemini, OpenRouter, Ollama, mock) works.
+  - Lesson voices are separate from the Persian audiobook sources (ADR-041): Edge TTS online, Windows voices offline.
+  - Brand colours of BRAND_GUIDE apply only inside the module (`--sl-*` on `[data-module="lessons"]`).
+
+### ADR-049 amendment — phase 1: book folders and page pictures (2026-11-30)
+
+- **Status:** the owner answered phase 0 with «ادامه» and the reference screenshots (kept locally in
+  `docs/study-lessons/reference/`, git-ignored: they show a third-party site and textbook pages); the defaults proposed
+  in ADR-049 apply (brand colours inside the module, Claude Code for lesson building).
+- **Lesson languages are their own registry** (`packages/lessons/src/languages.ts`: fr, en, de, es, it), not entries in
+  `packages/text`: that registry feeds the translation screens and the interface-language menu, which must not change.
+  Explanations still use `packages/text` languages (`fa` default). Names come from `Intl.DisplayNames`.
+- **Uploads are copies.** A browser cannot hand the server a path, so each file is uploaded (one request per file —
+  a CD can be hundreds of MB) into `source/<kind>/<id>-<safe-name>`; the owner's originals are never touched.
+  Pages are PDF or pictures, judged by their first bytes; sound by its extension.
+- **Page pictures** (`packages/pdf/src/page-images*.ts`): drawn in a worker thread at 1600 px wide (a small page is
+  enlarged at most 4×), WebP q82 + 240 px thumbnail q70, plus the page's text lines with positions
+  (`pages/text/<id>.json`, written last = the page is complete). Ids `book-001`, `wb-001` count PDF pages across a
+  kind's files; the printed page number arrives with the book map (phase 2). Removing a file of a kind clears that
+  kind's pictures so numbers never point at the wrong page.
+- **Stop, crash, continue:** progress lives in memory and in `book.json` every 10 pages; a run cut short by a closed
+  server is `interrupted` at the next start, and «ادامهٔ ساخت» skips finished pages.
+- **No OCR yet:** a page with fewer than 30 characters of text is flagged «اسکن» and the book page warns. French/German
+  OCR data (`@tesseract.js-data/fra|deu`) waits for the owner's approval (ADR-049 question 4).
+
+### ADR-049 amendment — phase 2: teaching design, book map, CD audio (2026-11-30)
+
+- **Teaching design** (`docs/study-lessons/PEDAGOGY.md`, owner asked for «the best design by an expert in spoken
+  language teaching»): listening first (global → detail), comprehensible input with glosses, chunks before rules,
+  noticing (rule discovered from the dialogue), contrast with Persian, shadowing, retrieval practice, spaced review
+  (Leitner 1/3/7/14/30 days), task-based production on Iranian topics, AI role-play at the learner's level, a
+  «یادتان هست؟» warm-up. It only adds to the PRD; phases 3–6 implement it. The book map already carries each lesson's
+  communicative goals («می‌توانم…»).
+- **Two ways to propose a map.** The `lesson_map` task on any engine (best first: Claude Code, the assistant engine,
+  the rest) — contents pages whole, every other page's first lines, the CD file names and the app's own finds as a
+  hint; validated (pages and tracks must exist, at least one lesson) with the usual repair round. Or `detect`: the
+  app's own reading of «Leçon N»/«Lesson N»/«Lektion N» heads (a contents page naming two lessons is skipped), with no
+  AI and no cost. The prompt keeps the owner's brief «ب» verbatim and adds the operational rules in English, like
+  every prompt of the repo.
+- **PDF numbers inside, printed numbers on screen.** The map stores PDF page numbers; the editor and the lesson tabs
+  show printed numbers through `pageOffset` (printed − PDF), per book and workbook.
+- **Ids that survive renumbering**: `u3l11` is given once; renumbering keeps it (lesson files of phase 3 are named
+  after it); a clash gets `-2`.
+- **CD tracks** are matched from file names (`CD1-54.mp3`, `Piste 07`, a `CD 2/` folder) and from references printed
+  on a lesson's pages (`cd1-54`), joined to whatever the engine proposed; the owner adds or removes them per lesson.
+  The server streams a track with HTTP byte ranges (seeking); the web has one player for the whole section, so a new
+  sound stops the old one, with «آهسته» at 0.75×.
+- **An approved map is protected**: a new proposal replaces it only after the owner confirms (`replace`).

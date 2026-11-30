@@ -1,0 +1,17 @@
+{
+  "name": "@dozabaneh/lessons",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Study lessons («درسنامه آموزشی», ADR-049): textbook and lesson schemas, lesson languages, file rules. Browser-safe.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@dozabaneh/text": "workspace:*",
+    "zod": "^4.6.5"
+  }
+}

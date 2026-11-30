@@ -298,3 +298,29 @@ the sandbox has no access to the real services, so the first real connection is 
 - [ ] Auth, Postgres, object storage, Docker deployment
 - [ ] Android build runs the full reading + tutor flow against the hosted API (RTL-correct on device)
 - [ ] Second and third target languages work without component changes
+
+## «درسنامه آموزشی» — study lessons (ADR-049, branch `feature/study-lessons`)
+Plan: `docs/INTEGRATION_PLAN.md`; requirements `docs/study-lessons/PRD.md` §11 (phases 0–8).
+- [x] Phase 0 — survey and integration plan (2026-11-30): `docs/INTEGRATION_PLAN.md`, CLAUDE.md section, ADR-049.
+- [x] Phase 1 — shell, library, adding a book, page pictures (2026-11-30): section tabs «ترجمه | درسنامه آموزشی»;
+  `/lessons` library, `/lessons/new` (settings + drag-and-drop of student book, workbook, CD — files or whole
+  folders), `/lessons/:slug` (drawing progress with stop/continue, pages browser with a large viewer, files).
+  Pages → WebP 1600 px + thumbnails + text layer per page in a worker thread (`packages/pdf/src/page-images*.ts`);
+  book folders `data/lessons-library/<slug>/` (`apps/api/src/lessons/`); schemas `packages/lessons`.
+  Tests: `packages/pdf/src/page-images.test.ts`, `packages/lessons/src/lessons.test.ts`, `apps/api/src/lessons.test.ts`,
+  e2e `apps/web/e2e/lessons.spec.ts`; screens `docs/screens/lessons/`.
+  Not yet: OCR of scanned pages (waits for the owner's approval of French/German OCR data).
+- [x] Phase 2 — book map + editor + book home + lesson page with CD audio (2026-11-30): teaching design
+  `docs/study-lessons/PEDAGOGY.md`; `lesson_map` task (`prompts/lessons/book_map.md`, any engine) or the app's own
+  detection of «Leçon N» heads (`detect`, no AI); map editor `/lessons/:slug/map` (units, lessons, printed page ranges,
+  page offset, workbook pages, CD tracks with a player, «می‌توانم…» goals, extras, preview thumbnails, approve);
+  book home with unit/lesson cards; lesson page `/lessons/:slug/l/:id` — split view (tabs per page, zoom, resizable,
+  hideable) with goals and the lesson's CD tracks (normal/slow, seek). Tracks served with byte ranges.
+  Tests: `packages/lessons/src/map.test.ts`, `packages/ai/src/engine/lesson-map.test.ts`,
+  `apps/api/src/lessons-map.test.ts`, e2e `lessons-map.spec.ts`; screens `docs/screens/lessons/`.
+- [ ] Phase 3 — generation pipeline + lesson schema + lesson viewer (split view, no sound)
+- [ ] Phase 4 — voices (Edge TTS, Windows), word popover, glossary
+- [ ] Phase 5 — exercises, progress, flashcards, summary
+- [ ] Phase 6 — review editor, regenerate a section
+- [ ] Phase 7 — dictionary, conjugation, handouts, first steps
+- [ ] Phase 8 — static website and PDF exports

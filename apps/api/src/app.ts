@@ -13,6 +13,10 @@ import { ensureLocalUser, seedBundle } from './db/repo';
 import { EventBus } from './events';
 import { FontRegistry, systemFontDirs } from './fonts/registry';
 import { JobRunner, pipelineCtx } from './jobs/runner';
+import { LessonIngest } from './lessons/ingest';
+import { LessonMapService } from './lessons/map';
+import { lessonRoutes } from './lessons/routes';
+import { LessonLibrary } from './lessons/store';
 import { advanceAll } from './pipeline/advance';
 import { NotificationPoller } from './pipeline/notify';
 import { assistRoutes } from './routes/assist';
@@ -51,6 +55,10 @@ export interface AppContext {
   /** The cover's illustrator and its AI design rounds (ADR-048, stage 2). */
   painter: PainterService;
   coverAi: CoverAiService;
+  /** «درسنامه آموزشی» (ADR-049): textbook folders and the drawing of their pages. */
+  lessons: LessonLibrary;
+  lessonIngest: LessonIngest;
+  lessonMaps: LessonMapService;
 }
 
 export interface BuildOptions {
@@ -84,6 +92,9 @@ export async function buildApp(
   const fonts = new FontRegistry(() => opts.fontDirs ?? systemFontDirs());
   const painter = new PainterService(db, secrets, opts.fetch);
   const coverAi = new CoverAiService({ db, config, fonts, painter, providers });
+  const lessons = new LessonLibrary(join(config.dataDir, 'lessons-library'));
+  const lessonIngest = new LessonIngest(lessons, app.log);
+  const lessonMaps = new LessonMapService({ library: lessons, providers, log: app.log });
   const ctx: AppContext = {
     config,
     db,
@@ -94,6 +105,9 @@ export async function buildApp(
     fonts,
     painter,
     coverAi,
+    lessons,
+    lessonIngest,
+    lessonMaps,
     runner: undefined as unknown as JobRunner,
   };
   ctx.runner = new JobRunner({ db, bus, config, providers, tts, fonts, log: app.log });
@@ -147,6 +161,7 @@ export async function buildApp(
   await app.register(coverStudioRoutes, { ctx });
   await app.register(coverAiRoutes, { ctx });
   await app.register(coverPrintRoutes, { ctx });
+  await app.register(lessonRoutes, { ctx });
 
   if (config.SERVE_WEB && !serveWeb(app, join(repoRoot(), 'apps/web/dist'))) {
     app.log.warn('SERVE_WEB is on but apps/web/dist is missing: run `pnpm --filter @dozabaneh/web build`');
@@ -158,10 +173,12 @@ export async function buildApp(
     advanceAll(pipelineCtx(ctx));
     ctx.runner.start();
     poller.start();
+    lessonIngest.recover();
   }
   app.addHook('onClose', async () => {
     ctx.runner.stop();
     poller.stop();
+    lessonIngest.stopAll();
     db.$client.close();
   });
   return Object.assign(app, { ctx }) as unknown as FastifyInstance & { ctx: AppContext };

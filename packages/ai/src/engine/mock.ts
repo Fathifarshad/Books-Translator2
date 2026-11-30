@@ -9,6 +9,8 @@ import type {
   EditInput,
   GlossaryEntry,
   GlossaryInput,
+  LessonMapTaskInput,
+  LessonMapTaskResult,
   SpeechInput,
   SpeechResult,
   TaskResult,
@@ -235,6 +237,38 @@ ${subject || title}`.slice(0, Math.max(40, maxChars));
   return { blurb: body.length >= 20 ? body : `${body}${' …'.repeat(10)}`, tagline: title.slice(0, 60) };
 }
 
+/** A plausible map for tests: every lesson the app detected, else one lesson with every page. */
+function mockLessonMap(batch: AgentBatch<LessonMapTaskInput>): LessonMapTaskResult {
+  const { pages, detected } = batch.input;
+  const book = pages.filter((p) => p.kind === 'book').map((p) => p.n);
+  const starts = detected.filter((d) => d.kind === 'book').sort((a, b) => a.n - b.n);
+  const lessons = starts.length
+    ? starts.map((d, i) => ({
+        number: d.lesson,
+        title: { target: `Lesson ${d.lesson}`, tr: `درس ${d.lesson}` },
+        bookPages: book.filter((n) => n >= d.n && n < (starts[i + 1]?.n ?? Number.POSITIVE_INFINITY)),
+        workbookPages: [],
+        cdTracks: [],
+        goals: [],
+      }))
+    : [
+        {
+          number: 1,
+          title: { target: 'Lesson 1', tr: 'درس ۱' },
+          bookPages: book,
+          workbookPages: [],
+          cdTracks: [],
+          goals: [],
+        },
+      ];
+  return {
+    units: [{ number: 1, title: { target: 'Unit 1', tr: 'واحد ۱' }, lessons }],
+    extras: [],
+    pageOffset: { book: 0, workbook: 0 },
+    notes: [],
+  };
+}
+
 export function mockOutput<T extends AgentTask>(batch: AgentBatch): TaskResult<T> {
   switch (batch.task) {
     case 'translate':
@@ -251,6 +285,8 @@ export function mockOutput<T extends AgentTask>(batch: AgentBatch): TaskResult<T
       return mockCoverDesign(batch as AgentBatch<CoverDesignTaskInput>) as TaskResult<T>;
     case 'cover_blurb':
       return mockCoverBlurb(batch as AgentBatch<CoverBlurbTaskInput>) as TaskResult<T>;
+    case 'lesson_map':
+      return mockLessonMap(batch as AgentBatch<LessonMapTaskInput>) as TaskResult<T>;
     default:
       throw new Error(`The mock engine does not run "${batch.task}" batches in the pipeline.`);
   }

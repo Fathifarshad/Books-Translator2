@@ -492,6 +492,111 @@ const coverBlurb: TaskSpec<'cover_blurb'> = {
   },
 };
 
+/**
+ * The map of a textbook (ADR-049): every page it names exists, every track is one of those offered, there is at least
+ * one lesson, and two lessons do not share a number. Shared pages and goals in the wrong script are only warnings —
+ * the owner reviews the map before anything is built from it.
+ */
+const lessonMap: TaskSpec<'lesson_map'> = {
+  task: 'lesson_map',
+  input: TASK_INPUT_SCHEMAS.lesson_map,
+  output: TASK_RESULT_SCHEMAS.lesson_map,
+  check(input, output, ctx) {
+    const issues: ValidationIssue[] = [];
+    const pages = new Set(input.pages.map((p) => `${p.kind}:${p.n}`));
+    const tracks = new Set(input.tracks.map((t) => t.id));
+    const lessons = output.units.flatMap((u) => u.lessons.map((l) => ({ unit: u.number, ...l })));
+    if (!lessons.length) {
+      issues.push({
+        level: 'error',
+        rule: 'no_lessons',
+        message: 'The map has no lessons.',
+        fix: 'Find the lessons in the contents pages and the page heads and list them under their units.',
+      });
+    }
+    const seen = new Map<number, number>();
+    const owner = new Map<string, number>();
+    for (const l of lessons) {
+      const key = String(l.number);
+      if (seen.has(l.number)) {
+        issues.push({
+          level: 'warning',
+          rule: 'duplicate_lesson',
+          key,
+          message: `Lesson ${l.number} appears twice.`,
+          fix: 'Give each lesson its own number.',
+        });
+      }
+      seen.set(l.number, l.unit);
+      const check = (kind: 'book' | 'workbook', list: number[]) => {
+        for (const n of list) {
+          if (!pages.has(`${kind}:${n}`)) {
+            issues.push({
+              level: 'error',
+              rule: 'unknown_page',
+              key,
+              message: `Lesson ${l.number}: ${kind} page ${n} is not in input.pages.`,
+              fix: `Use only the n of input.pages of kind "${kind}" (PDF page numbers, not printed ones).`,
+            });
+          }
+          const k = `${kind}:${n}`;
+          const other = owner.get(k);
+          if (other !== undefined && other !== l.number) {
+            issues.push({
+              level: 'warning',
+              rule: 'shared_page',
+              key,
+              message: `${kind} page ${n} is in lessons ${other} and ${l.number}.`,
+              fix: 'Give each page to one lesson unless it really holds both.',
+            });
+          }
+          owner.set(k, l.number);
+        }
+      };
+      check('book', l.bookPages);
+      check('workbook', l.workbookPages);
+      for (const t of l.cdTracks) {
+        if (!tracks.has(t)) {
+          issues.push({
+            level: 'error',
+            rule: 'unknown_track',
+            key,
+            message: `Track "${t}" is not in input.tracks.`,
+            fix: 'Use only the ids of input.tracks.',
+          });
+        }
+      }
+    }
+    for (const e of output.extras) {
+      for (const n of e.bookPages) {
+        if (!pages.has(`book:${n}`)) {
+          issues.push({
+            level: 'error',
+            rule: 'unknown_page',
+            message: `Extra "${e.title.target}": book page ${n} is not in input.pages.`,
+            fix: 'Use only the n of input.pages.',
+          });
+        }
+      }
+    }
+    const script = getLanguage(ctx.targetLang).script;
+    if (script !== 'Latn') {
+      const wrong = lessons.filter(
+        (l) => l.title.tr && !/\p{Script=Arabic}|\p{Script=Cyrillic}|\p{Script=Hebrew}/u.test(l.title.tr),
+      );
+      if (wrong.length) {
+        issues.push({
+          level: 'warning',
+          rule: 'tr_script',
+          message: `${wrong.length} lesson titles are not in the explanation language.`,
+          fix: 'Write title.tr and goals in the explanation language.',
+        });
+      }
+    }
+    return issues;
+  },
+};
+
 export const TASK_SPECS: { [T in AgentTask]: TaskSpec<T> } = {
   brief,
   glossary,
@@ -503,6 +608,7 @@ export const TASK_SPECS: { [T in AgentTask]: TaskSpec<T> } = {
   tutor_answer: tutorAnswer,
   cover_design: coverDesign,
   cover_blurb: coverBlurb,
+  lesson_map: lessonMap,
 };
 
 /** Input keys of a batch (for mapping schema errors on `items[i]` back to their key). */

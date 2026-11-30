@@ -103,6 +103,27 @@ const router = createBrowserRouter([
         path: '/books/:bookId/quiz/:chapterId',
         lazy: async () => ({ Component: (await import('../features/quiz/QuizPage')).QuizPage }),
       },
+      // «درسنامه آموزشی» (ADR-049): its own section, code-split like the other secondary screens.
+      {
+        path: '/lessons',
+        lazy: async () => ({ Component: (await import('../features/lessons/LessonsLibraryPage')).LessonsLibraryPage }),
+      },
+      {
+        path: '/lessons/new',
+        lazy: async () => ({ Component: (await import('../features/lessons/AddLessonBookPage')).AddLessonBookPage }),
+      },
+      {
+        path: '/lessons/:slug/map',
+        lazy: async () => ({ Component: (await import('../features/lessons/MapEditorPage')).MapEditorPage }),
+      },
+      {
+        path: '/lessons/:slug/l/:lessonId',
+        lazy: async () => ({ Component: (await import('../features/lessons/LessonPage')).LessonPage }),
+      },
+      {
+        path: '/lessons/:slug',
+        lazy: async () => ({ Component: (await import('../features/lessons/LessonBookPage')).LessonBookPage }),
+      },
       {
         path: '/settings',
         lazy: async () => ({ Component: (await import('../features/settings/SettingsPage')).SettingsPage }),

@@ -43,3 +43,28 @@ prompts/ (shared by ALL engines) · fixtures/ (synthetic) · data/ (git-ignored)
 ## UI checks
 After UI changes: Playwright screenshots (1440×900 and 390×844; light + dark) → docs/screens/phase-N/ →
 view them, compare with docs/design/, fix differences.
+
+## Study Lessons module — «درسنامه آموزشی» (branch `feature/study-lessons`, ADR-049)
+Turns a language textbook (student book + workbook + CD audio) into interactive Persian lessons, as a separate
+top-level section next to translation. Phases 0–8 in `docs/study-lessons/SUPER_PROMPT.md`; stop after each phase and
+wait for the owner's «ادامه».
+- **Docs:** `docs/study-lessons/PRD.md` (what to build — wins on conflict) · `docs/study-lessons/BRAND_GUIDE.md`
+  (look, RTL, tone) · `docs/study-lessons/PEDAGOGY.md` (how lessons teach: listening first, noticing, shadowing,
+  retrieval, spaced review, AI role-play — prompts follow it) · `docs/INTEGRATION_PLAN.md` (how it fits this repo).
+- **Where code goes:** `packages/lessons` (schemas, tokenizer, grading — pure, tested) · `apps/api/src/lessons/`
+  (routes, ingest, pipeline, `LessonAiClient`, Edge/Windows TTS, exports) · `apps/web/src/features/lessons/`
+  (pages + `renderer/`, the one renderer for app, static site and PDF) · `prompts/lessons/` · `fixtures/lessons/`.
+- **Data:** `data/lessons-library/<book-slug>/` (files are the truth); progress in `data/app.db` (`lesson_progress`).
+- **Hard rules (in addition to the golden rules):**
+  1. Never break translation: existing code changes only for menu/routes, route registration, engine reuse and
+     additive schema/registry entries; full quality gate after every phase.
+  2. AI only through the existing engines (`packages/ai`) via `LessonAiClient`; no new engine or provider without
+     the owner's approval. Lesson tasks get up to 2 repair rounds.
+  3. Ask before any dependency > ~20 MB or any system install (Tesseract, voices, Whisper).
+  4. The owner's book files (PDF, images, CD audio) are read-only — never modified, moved or copied into the repo.
+  5. Target-language text always in `<bdi dir="ltr" lang>`; lesson brand tokens are `--sl-*`, scoped to
+     `[data-module="lessons"]`; the app shell keeps its own look.
+  6. Lesson JSON uses language-neutral keys (`tr`, `tr2`, `pron`), not `fa`/`en` (golden rule 2).
+  7. Decisions not in the docs → `docs/DECISIONS.md` (ADR-049 and later).
+- **e2e on this PC:** `PW_WEB_PORT=4273` (4173 is reserved by Windows) and, until `playwright install` matches the
+  pinned version, `PW_CHROMIUM_PATH=%LOCALAPPDATA%/ms-playwright/chromium_headless_shell-<installed>/chrome-headless-shell-win64/chrome-headless-shell.exe`.

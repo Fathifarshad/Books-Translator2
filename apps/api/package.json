@@ -17,6 +17,7 @@
     "@dozabaneh/ai": "workspace:*",
     "@dozabaneh/core": "workspace:*",
     "@dozabaneh/cover": "workspace:*",
+    "@dozabaneh/lessons": "workspace:*",
     "@dozabaneh/pdf": "workspace:*",
     "@dozabaneh/shared": "workspace:*",
     "@dozabaneh/text": "workspace:*",
