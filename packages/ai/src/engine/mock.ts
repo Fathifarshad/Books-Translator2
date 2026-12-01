@@ -9,6 +9,8 @@ import type {
   EditInput,
   GlossaryEntry,
   GlossaryInput,
+  LessonBuildInput,
+  LessonExtractInput,
   LessonMapTaskInput,
   LessonMapTaskResult,
   SpeechInput,
@@ -17,6 +19,7 @@ import type {
   TranslateInput,
 } from '@dozabaneh/shared';
 import { createGlossaryMatcher, type MarkupToken, serializeMarkup, tokenize } from '@dozabaneh/text';
+import { mockLessonBuild, mockLessonExtract } from '../mock/lesson';
 import { mockStrings } from '../mock/strings';
 
 /**
@@ -287,6 +290,10 @@ export function mockOutput<T extends AgentTask>(batch: AgentBatch): TaskResult<T
       return mockCoverBlurb(batch as AgentBatch<CoverBlurbTaskInput>) as TaskResult<T>;
     case 'lesson_map':
       return mockLessonMap(batch as AgentBatch<LessonMapTaskInput>) as TaskResult<T>;
+    case 'lesson_extract':
+      return mockLessonExtract(batch as AgentBatch<LessonExtractInput>) as TaskResult<T>;
+    case 'lesson_build':
+      return mockLessonBuild(batch as AgentBatch<LessonBuildInput>) as TaskResult<T>;
     default:
       throw new Error(`The mock engine does not run "${batch.task}" batches in the pipeline.`);
   }

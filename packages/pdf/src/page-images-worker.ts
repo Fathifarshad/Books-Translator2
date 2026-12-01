@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parentPort, workerData } from 'node:worker_threads';
+import { createTesseractEngine, type OcrEngine } from './ocr';
 import {
   openPdfPages,
   type PageImageOptions,
@@ -35,6 +36,11 @@ export interface PageImagesJob {
   options?: PageImageOptions;
   /** Keep pages whose files are already there. */
   resume?: boolean;
+  /**
+   * Tesseract language for pages without a text layer (its data package must be installed). On resume, a finished
+   * page that has no text and was never read with OCR is drawn and read again.
+   */
+  ocrLang?: string;
 }
 
 export interface PageImageMeta {
@@ -49,6 +55,8 @@ export interface PageImageMeta {
   width: number;
   height: number;
   hasText: boolean;
+  /** Its text was read with OCR. */
+  ocr?: true;
   /** The page could not be drawn (broken page or unreadable picture). */
   failed?: true;
 }
@@ -57,6 +65,8 @@ export interface PageImageMeta {
 export interface StoredPageText extends PageText {
   image: { width: number; height: number };
   hasText: boolean;
+  /** OCR was tried on this page. */
+  ocr?: boolean;
 }
 
 export type PageImagesMessage =
@@ -95,6 +105,13 @@ async function main() {
       total += n;
     }
     post({ type: 'total', total });
+    // The OCR engine starts at the first scanned page (a text book never pays for it).
+    let engine: OcrEngine | null | undefined;
+    const ocr = async () => {
+      if (!job.ocrLang) return null;
+      if (engine === undefined) engine = await createTesseractEngine(job.ocrLang);
+      return engine;
+    };
 
     try {
       for (const group of job.groups) {
@@ -111,21 +128,31 @@ async function main() {
             if (job.resume && existsSync(textPath)) {
               try {
                 const stored = JSON.parse(await readFile(textPath, 'utf8')) as StoredPageText;
+                // A scan drawn before OCR was available is read now.
+                if (job.ocrLang && !stored.hasText && !stored.ocr) throw new Error('read with OCR');
                 post({
                   type: 'page',
                   skipped: true,
-                  page: { ...base, width: stored.image.width, height: stored.image.height, hasText: stored.hasText },
+                  page: {
+                    ...base,
+                    width: stored.image.width,
+                    height: stored.image.height,
+                    hasText: stored.hasText,
+                    ...(stored.ocr ? { ocr: true as const } : {}),
+                  },
                 });
                 continue;
               } catch {
-                // A damaged text file: draw the page again.
+                // A damaged text file, or a scan to read now: draw the page again.
               }
             }
             let page: RenderedPage;
             try {
+              // Pictures need no OCR engine until a page turns out to have no text: ask for it lazily.
+              const reader = pdf ? undefined : await ocr();
               page = pdf
-                ? await pdf.render(index)
-                : await renderImagePage(new Uint8Array(await readFile(item.path)), job.options);
+                ? await renderPdfPage(pdf, index, ocr)
+                : await renderImagePage(new Uint8Array(await readFile(item.path)), job.options, reader);
             } catch {
               post({
                 type: 'page',
@@ -140,23 +167,43 @@ async function main() {
               ...page.text,
               image: { width: page.width, height: page.height },
               hasText: page.hasText,
+              ...(page.ocr ? { ocr: true } : {}),
             };
             await writeAtomic(textPath, JSON.stringify(stored));
             post({
               type: 'page',
               skipped: false,
-              page: { ...base, width: page.width, height: page.height, hasText: page.hasText },
+              page: {
+                ...base,
+                width: page.width,
+                height: page.height,
+                hasText: page.hasText,
+                ...(page.ocr ? { ocr: true as const } : {}),
+              },
             });
           }
         }
       }
     } finally {
       for (const pdf of opened.values()) await pdf.close().catch(() => undefined);
+      await engine?.close().catch(() => undefined);
     }
     post({ type: 'done' });
   } catch (err) {
     post({ type: 'error', message: err instanceof Error ? err.message : String(err) });
   }
+}
+
+/** A PDF page, read with OCR only when it has no text layer (the engine is created on that first need). */
+async function renderPdfPage(
+  pdf: Awaited<ReturnType<typeof openPdfPages>>,
+  index: number,
+  ocr: () => Promise<OcrEngine | null>,
+): Promise<RenderedPage> {
+  const page = await pdf.render(index);
+  if (page.hasText) return page;
+  const engine = await ocr();
+  return engine ? pdf.render(index, engine) : page;
 }
 
 if (parentPort) void main();

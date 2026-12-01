@@ -971,3 +971,23 @@ question). The remaining ceiling is the voice model itself; Azure fa-IR (Dilara/
   The server streams a track with HTTP byte ranges (seeking); the web has one player for the whole section, so a new
   sound stops the old one, with «آهسته» at 0.75×.
 - **An approved map is protected**: a new proposal replaces it only after the owner confirms (`replace`).
+
+### ADR-049 amendment — phase 3: OCR, the lesson builder and the viewer (2026-11-30)
+
+- **French OCR** (`@tesseract.js-data/fra`, 6.7 MB, Apache-2.0; owner approved). A page with no text layer is read
+  while it is drawn; a scan drawn before the data was there is read on the next run (`ocr` flag in the page's text
+  file). Lines from OCR carry PDF points like a text page's. Pages read so are marked «OCR».
+- **Two tasks, many small calls.** `lesson_extract` (what the pages print, untouched) then `lesson_build` in eight parts
+  (frame, dialogue, words, grammar, pronunciation, book exercises, extra exercises, summary). Small answers validate
+  and repair better than one huge lesson; each part has its own checks (dialogue lines as printed, every sentence
+  with ipa/pron/tr, answers that point at options, dictation + translation + free production in the extras).
+- **Cache by input hash** (`work/<id>/cache/`): a stopped, failed or repeated build costs nothing for parts already
+  written. Lessons are built one at a time in book order; earlier lessons' summaries and words go to later ones.
+- **PEDAGOGY additions in the schema**: `recall` («یادتان هست؟»), `gist` (listen before reading — the dialogue text
+  stays hidden until asked for), `discover` (notice the rule before reading it), `canDo` (self-check).
+- **Mock engine for tests**: `LESSONS_MOCK=1` (e2e) offers `mock`, which builds placeholder lessons that pass every
+  check; never shown otherwise.
+- **Status colours**: «آماده» #17714a and «پیش‌نویس» #8a5a0f instead of BRAND #1E8E5A / #B7791F, which fail AA on
+  the light surfaces (BRAND_GUIDE §2 asks for AA; same choice as ADR-024).
+- **Unit tests at four workers** (`vitest.config.ts`): at full parallelism on the owner's 12-thread PC, CPU contention
+  made timing-based API tests flaky (page drawing and OCR are CPU-heavy). Same tests, fewer at once.

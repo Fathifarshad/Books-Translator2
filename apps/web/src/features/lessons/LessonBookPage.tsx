@@ -7,7 +7,7 @@ import { Icon } from '../../components/Icon';
 import { IconButton, ProgressBar } from '../../components/ui';
 import { fmtNum, languageName } from '../../lib/format';
 import { useIsOwner } from '../auth/access';
-import { errorCode, lessonBookKey, lessonsApi, lessonsKey, pageUrl, useLessonBook } from './api';
+import { errorCode, type LessonBookView, lessonBookKey, lessonsApi, lessonsKey, pageUrl, useLessonBook } from './api';
 import { BookHome } from './BookHome';
 import { FileDrop } from './FileDrop';
 import { LessonsShell } from './LessonsShell';
@@ -50,7 +50,7 @@ export function LessonBookPage() {
   );
 }
 
-function BookView({ book }: { book: LessonBook }) {
+function BookView({ book }: { book: LessonBookView }) {
   const { t } = useTranslation();
   const isOwner = useIsOwner();
   return (
@@ -96,7 +96,7 @@ function useRefresh(slug: string) {
   };
 }
 
-function IngestCard({ book }: { book: LessonBook }) {
+function IngestCard({ book }: { book: LessonBookView }) {
   const { t } = useTranslation();
   const refresh = useRefresh(book.slug);
   const [error, setError] = useState<string | null>(null);
@@ -108,6 +108,7 @@ function IngestCard({ book }: { book: LessonBook }) {
       .catch((err) => setError(t(`lessons.errors.${errorCode(err)}`)));
   };
   const noText = book.pages.filter((p) => !p.hasText && !p.failed).length;
+  const ocrPages = book.pages.filter((p) => p.ocr && p.hasText).length;
   const failed = book.pages.filter((p) => p.failed).length;
   const pending = needsIngest(book);
   const paged = book.sources.some((s) => s.kind !== 'audio');
@@ -162,8 +163,27 @@ function IngestCard({ book }: { book: LessonBook }) {
                     : null}
       </p>
       {ingest.state === 'done' && noText ? (
-        <p className="sl-warning mt-3 p-3 text-sm" data-testid="no-text-warning">
-          {t('lessons.ingest.noTextWarning', { n: fmtNum(noText) })}
+        <div className="sl-warning mt-3 flex flex-wrap items-center gap-3 p-3 text-sm" data-testid="no-text-warning">
+          <span className="flex-1">
+            {book.ocrAvailable
+              ? t('lessons.ingest.noTextOcr', { n: fmtNum(noText) })
+              : t('lessons.ingest.noTextWarning', { n: fmtNum(noText) })}
+          </span>
+          {book.ocrAvailable ? (
+            <button
+              type="button"
+              onClick={() => run(() => lessonsApi.startIngest(book.slug))}
+              className="sl-btn-primary rounded-lg px-3 py-1.5 text-sm font-medium"
+              data-testid="ingest-ocr"
+            >
+              {t('lessons.ingest.readScans')}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {ingest.state === 'done' && ocrPages ? (
+        <p className="mt-2 text-xs text-muted" data-testid="ocr-note">
+          {t('lessons.ingest.ocrNote', { n: fmtNum(ocrPages) })}
         </p>
       ) : null}
       {failed ? (
@@ -233,9 +253,10 @@ function PagesBrowser({ book }: { book: LessonBook }) {
               </span>
               <span className="mt-1 block text-xs text-muted">
                 {fmtNum(p.n)}
-                {!p.hasText && !p.failed ? ' ·' : ''}
                 {!p.hasText && !p.failed ? (
-                  <span title={t('lessons.pages.noText')}> {t('lessons.pages.scan')}</span>
+                  <span title={t('lessons.pages.noText')}> · {t('lessons.pages.scan')}</span>
+                ) : p.ocr ? (
+                  <span title={t('lessons.pages.ocrTitle')}> · OCR</span>
                 ) : null}
               </span>
             </button>

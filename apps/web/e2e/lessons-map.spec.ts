@@ -73,7 +73,7 @@ test.describe
       await page.goto(`/lessons/${slug}`);
       const card = page.getByTestId('lesson-cards').getByRole('link', { name: /خوش آمدید!/ });
       await expect(card).toContainText('Bienvenue !');
-      await expect(card).toContainText('ساخته نشده');
+      await expect(card.getByTestId('lesson-state')).toHaveText('ساخته نشده');
       await card.click();
       await expect(page).toHaveURL(new RegExp(`/lessons/${slug}/l/u1l1$`));
 
@@ -92,6 +92,42 @@ test.describe
       await expect(panel).toBeHidden();
       await page.getByTestId('show-book').click();
       await expect(page.getByTestId('book-panel')).toBeVisible();
+    });
+
+    test('builds the lesson (mock engine), reads it beside the book and approves it', async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.goto(`/lessons/${slug}/l/u1l1`);
+      const build = page.getByTestId('lesson-build');
+      await build.getByTestId('build-engine').selectOption('mock');
+      await build.getByTestId('build-start').click();
+      const view = page.getByTestId('lesson-view');
+      await expect(view).toBeVisible({ timeout: 60_000 });
+
+      // PEDAGOGY.md §3: recall first, listening before the text, rules discovered, summary last.
+      await expect(view.getByTestId('section-recall')).toBeVisible();
+      const dialogue = view.getByTestId('section-dialogue');
+      await expect(dialogue.getByTestId('gist')).toBeVisible();
+      await expect(dialogue.getByTestId('dialogue-lines')).toHaveCount(0);
+      await dialogue.getByTestId('show-text').click();
+      await expect(dialogue.getByTestId('dialogue-lines').locator('bdi[dir="ltr"]').first()).toBeVisible();
+      await expect(view.getByTestId('discover')).toBeVisible();
+      await expect(view.getByTestId('section-summary')).toBeVisible();
+
+      // An exercise: choose, check, see the verdict.
+      const mcq = view.getByTestId('section-exercise').first();
+      await mcq.getByTestId('exercise-item').first().getByRole('button').first().click();
+      await mcq.getByTestId('exercise-check').click();
+      await expect(mcq.getByTestId('exercise-item').first()).toContainText('درست');
+
+      // Hiding IPA hides it everywhere.
+      await page.getByRole('button', { name: 'آوانگاری IPA' }).click();
+      await expect(view.locator('.font-mono')).toHaveCount(0);
+      await expectNoSeriousA11yViolations(page);
+
+      await page.getByTestId('lesson-ready').click();
+      await expect(page.getByTestId('lesson-status')).toContainText('آماده');
+      await page.goto(`/lessons/${slug}`);
+      await expect(page.getByTestId('lesson-cards').getByTestId('lesson-state').first()).toHaveText('آماده');
     });
 
     test('the audio of a track is served so the player can seek', async ({ request }) => {

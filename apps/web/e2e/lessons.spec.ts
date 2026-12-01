@@ -50,8 +50,8 @@ test.describe
       const card = page.getByTestId('ingest-card');
       await expect(card.getByTestId('ingest-chip')).toHaveText('آماده', { timeout: 60_000 });
       await expect(page.getByTestId('page-thumbs').getByRole('button').first()).toBeVisible();
-      // The scanned workbook has no text layer: the owner is told before the next phases need it.
-      await expect(page.getByTestId('no-text-warning')).toBeVisible();
+      // The scanned workbook has no text layer: it is read with French OCR, and the owner is told.
+      await expect(page.getByTestId('ocr-note')).toBeVisible();
       await expect(page.getByTestId('sources-card')).toContainText('CD1-10.mp3');
     });
 
@@ -75,7 +75,7 @@ test.describe
       await expect(viewer).toBeHidden();
 
       await page.getByRole('tab', { name: /کتاب کار/ }).click();
-      await expect(page.getByTestId('page-thumbs')).toContainText('اسکن');
+      await expect(page.getByTestId('page-thumbs')).toContainText('OCR');
       await expectNoSeriousA11yViolations(page);
     });
 

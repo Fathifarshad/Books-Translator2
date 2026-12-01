@@ -7,6 +7,8 @@
  */
 import { createRequire } from 'node:module';
 import { extractPage, openPdf, textLength } from './extract';
+import { buildLines } from './lines';
+import { type OcrEngine, ocrItems } from './ocr';
 
 const require = createRequire(import.meta.url);
 
@@ -21,6 +23,7 @@ interface Canvas {
   height: number;
   getContext(t: '2d'): Ctx2d;
   toBuffer(mime: 'image/webp', quality: number): Uint8Array;
+  toBuffer(mime: 'image/png'): Uint8Array;
 }
 interface CanvasModule {
   createCanvas(w: number, h: number): Canvas;
@@ -65,6 +68,8 @@ export interface RenderedPage {
   height: number;
   /** True when the page has a usable text layer (a scanned page or a photo has none). */
   hasText: boolean;
+  /** The text was read with OCR (the page had no text layer). */
+  ocr: boolean;
   text: PageText;
 }
 
@@ -98,7 +103,11 @@ const resolve = (opts: PageImageOptions): Required<PageImageOptions> => ({ ...DE
 /** A PDF opened once for picture-making; close it when done. */
 export interface PdfPages {
   count: number;
-  render(index: number): Promise<RenderedPage>;
+  /**
+   * Draws one page. With an OCR engine, a page without a text layer (a scan) is read from its picture; its lines then
+   * carry PDF points like a text page's.
+   */
+  render(index: number, ocr?: OcrEngine | null): Promise<RenderedPage>;
   close(): Promise<void>;
 }
 
@@ -109,7 +118,7 @@ export async function openPdfPages(data: Uint8Array, options: PageImageOptions =
   const { createCanvas } = canvasModule();
   return {
     count: pdf.numPages,
-    async render(index: number): Promise<RenderedPage> {
+    async render(index: number, ocr?: OcrEngine | null): Promise<RenderedPage> {
       const page = await pdf.getPage(index + 1);
       try {
         const base = page.getViewport({ scale: 1 });
@@ -143,7 +152,15 @@ export async function openPdfPages(data: Uint8Array, options: PageImageOptions =
         } catch {
           // A page whose text cannot be read still has its picture.
         }
-        return { ...pictures, hasText, text };
+        if (!hasText && ocr) {
+          const read = await readWithOcr(ocr, canvas.toBuffer('image/png'), scale, index);
+          if (read.length) {
+            text = { ...text, lines: read };
+            hasText = read.reduce((n, l) => n + l.t.length, 0) >= MIN_TEXT_CHARS;
+          }
+          return { ...pictures, hasText, ocr: true, text };
+        }
+        return { ...pictures, hasText, ocr: false, text };
       } finally {
         page.cleanup();
       }
@@ -155,11 +172,41 @@ export async function openPdfPages(data: Uint8Array, options: PageImageOptions =
 }
 
 /** A photo or scan of a page (JPG, PNG or WebP) → the same picture + thumbnail; it has no text layer. */
-export async function renderImagePage(bytes: Uint8Array, options: PageImageOptions = {}): Promise<RenderedPage> {
+export async function renderImagePage(
+  bytes: Uint8Array,
+  options: PageImageOptions = {},
+  ocr?: OcrEngine | null,
+): Promise<RenderedPage> {
   const opts = resolve(options);
   const img = await canvasModule().loadImage(bytes);
   const pictures = encode(img, img.width, img.height, opts);
-  return { ...pictures, hasText: false, text: { width: 0, height: 0, lines: [] } };
+  if (!ocr) return { ...pictures, hasText: false, ocr: false, text: { width: 0, height: 0, lines: [] } };
+  // A photo has no PDF points: its lines are in the photo's own pixels (scale 1).
+  const lines = await readWithOcr(ocr, bytes, 1, 0);
+  const chars = lines.reduce((n, l) => n + l.t.length, 0);
+  return {
+    ...pictures,
+    hasText: chars >= MIN_TEXT_CHARS,
+    ocr: true,
+    text: { width: img.width, height: img.height, lines },
+  };
+}
+
+/** OCR of one picture → text lines; a failed read is no text, never an error (the picture is still useful). */
+async function readWithOcr(ocr: OcrEngine, png: Uint8Array, scale: number, index: number): Promise<PageTextLine[]> {
+  try {
+    const lines = buildLines(ocrItems(await ocr.recognize(png), scale), index);
+    return lines.map((l) => ({
+      t: l.text,
+      x0: round(l.x0),
+      x1: round(l.x1),
+      y: round(l.y),
+      s: round(l.size),
+      ...(l.bold ? { b: true as const } : {}),
+    }));
+  } catch {
+    return [];
+  }
 }
 
 /** Page id within a group: `book-007`, `wb-023` (more digits when the group has 1000 pages or more). */

@@ -5,6 +5,12 @@ import {
   CoverDesignTaskInputSchema,
   CoverDesignTaskResultSchema,
 } from './cover-ai';
+import {
+  LessonBuildInputSchema,
+  LessonBuildResultSchema,
+  LessonExtractInputSchema,
+  LessonRawSchema,
+} from './lesson-content';
 import { LessonMapTaskInputSchema, LessonMapTaskResultSchema } from './lessons';
 import { QuizCountSchema, QuizDifficultySchema, QuizLevelSchema } from './quiz';
 
@@ -29,6 +35,10 @@ export const AGENT_TASKS = [
   'cover_blurb',
   /** «درسنامه آموزشی» (ADR-049): the map of a textbook — units, lessons, pages, CD tracks. */
   'lesson_map',
+  /** What is printed on a lesson's pages, untouched (ADR-049, phase 3). */
+  'lesson_extract',
+  /** One part of a study lesson (ADR-049, phase 3). */
+  'lesson_build',
 ] as const;
 export const AgentTaskSchema = z.enum(AGENT_TASKS);
 export type AgentTask = z.infer<typeof AgentTaskSchema>;
@@ -263,6 +273,8 @@ export const TASK_INPUT_SCHEMAS = {
   cover_design: CoverDesignTaskInputSchema,
   cover_blurb: CoverBlurbTaskInputSchema,
   lesson_map: LessonMapTaskInputSchema,
+  lesson_extract: LessonExtractInputSchema,
+  lesson_build: LessonBuildInputSchema,
 } as const satisfies Record<AgentTask, z.ZodType>;
 
 export const TASK_RESULT_SCHEMAS = {
@@ -277,6 +289,8 @@ export const TASK_RESULT_SCHEMAS = {
   cover_design: CoverDesignTaskResultSchema,
   cover_blurb: CoverBlurbTaskResultSchema,
   lesson_map: LessonMapTaskResultSchema,
+  lesson_extract: LessonRawSchema,
+  lesson_build: LessonBuildResultSchema,
 } as const satisfies Record<AgentTask, z.ZodType>;
 
 export type TaskInput<T extends AgentTask> = z.infer<(typeof TASK_INPUT_SCHEMAS)[T]>;

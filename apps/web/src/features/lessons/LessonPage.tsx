@@ -1,12 +1,23 @@
-import { findLesson, type LessonBook, type MapLesson, type PageEntry, sortTracks } from '@dozabaneh/lessons';
-import { type KeyboardEvent, type PointerEvent, useRef, useState } from 'react';
+import {
+  findLesson,
+  type LessonBook,
+  type MapLesson,
+  matchTrack,
+  type PageEntry,
+  sortTracks,
+} from '@dozabaneh/lessons';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { type KeyboardEvent, type PointerEvent, useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { Icon } from '../../components/Icon';
 import { IconButton } from '../../components/ui';
 import { fmtNum } from '../../lib/format';
-import { errorCode, pageUrl, useLessonBook } from './api';
+import { useIsOwner } from '../auth/access';
+import { errorCode, type LessonBookView, lessonsApi, pageUrl, useLessonBook } from './api';
+import { BuildControls } from './BuildControls';
 import { LessonsShell } from './LessonsShell';
+import { LessonView } from './renderer/LessonView';
 import { TrackPlayer } from './TrackPlayer';
 
 /** Share of the width the lesson takes next to the book page (BRAND_GUIDE §5.2: 55 / 45). */
@@ -63,10 +74,12 @@ export function LessonPage() {
 
 type FoundLesson = NonNullable<ReturnType<typeof findLesson>>;
 
-function SplitView({ book, lesson }: { book: LessonBook; lesson: FoundLesson }) {
+function SplitView({ book, lesson }: { book: LessonBookView; lesson: FoundLesson }) {
   const { t } = useTranslation();
   const [split, setSplit] = useState(() => Number(localStorage.getItem(SPLIT_KEY)) || DEFAULT_SPLIT);
   const [showBook, setShowBook] = useState(true);
+  const [pageId, setPageId] = useState<string | null>(null);
+  const onPage = useCallback((id: string) => setPageId(id), []);
   const box = useRef<HTMLDivElement>(null);
   const keep = (v: number) => {
     const next = Math.min(75, Math.max(30, Math.round(v)));
@@ -90,7 +103,7 @@ function SplitView({ book, lesson }: { book: LessonBook; lesson: FoundLesson }) 
   return (
     <div ref={box} className="flex flex-col gap-4 lg:flex-row lg:items-start" data-testid="split-view">
       <div className="min-w-0 lg:shrink-0" style={showBook ? { flexBasis: `${split}%` } : { flexBasis: '100%' }}>
-        <LessonContent book={book} lesson={lesson} />
+        <LessonContent book={book} lesson={lesson} onPage={onPage} />
       </div>
       {showBook ? (
         <>
@@ -108,7 +121,13 @@ function SplitView({ book, lesson }: { book: LessonBook; lesson: FoundLesson }) 
             onKeyDown={onKey}
             className="hidden w-1.5 shrink-0 cursor-col-resize self-stretch rounded-full bg-border hover:bg-[var(--sl-primary)] lg:block"
           />
-          <BookPanel book={book} lesson={lesson} onClose={() => setShowBook(false)} />
+          <BookPanel
+            book={book}
+            lesson={lesson}
+            pageId={pageId}
+            onPageId={setPageId}
+            onClose={() => setShowBook(false)}
+          />
         </>
       ) : (
         <button
@@ -125,9 +144,40 @@ function SplitView({ book, lesson }: { book: LessonBook; lesson: FoundLesson }) 
   );
 }
 
-function LessonContent({ book, lesson }: { book: LessonBook; lesson: FoundLesson }) {
+function LessonContent({
+  book,
+  lesson,
+  onPage,
+}: {
+  book: LessonBookView;
+  lesson: FoundLesson;
+  onPage: (pageId: string) => void;
+}) {
   const { t } = useTranslation();
+  const isOwner = useIsOwner();
+  const queryClient = useQueryClient();
   const tracks = sortTracks(book.sources.filter((s) => s.kind === 'audio' && lesson.tracks.includes(s.id)));
+  const state = book.lessonStates[lesson.id]?.state ?? 'none';
+  const built = state === 'draft' || state === 'ready';
+  const doc = useQuery({
+    queryKey: ['lessons', 'lesson', book.slug, lesson.id, book.lessonStates[lesson.id]?.state],
+    queryFn: () => lessonsApi.lesson(book.slug, lesson.id),
+    enabled: built,
+  });
+  // A dialogue or an exercise plays the CD track its printed reference names (else nothing: the lesson's tracks are above).
+  const audioFor = (ref?: string) => {
+    const track = ref ? matchTrack(ref, tracks) : undefined;
+    return track ? (
+      <div className="mb-3">
+        <TrackPlayer slug={book.slug} track={track} label={t('lessons.lesson.playOriginal', { ref })} />
+      </div>
+    ) : null;
+  };
+  const setReady = async (ready: boolean) => {
+    await lessonsApi.setLessonReady(book.slug, lesson.id, ready);
+    await queryClient.invalidateQueries({ queryKey: ['lessons', 'book', book.slug] });
+  };
+
   return (
     <div className="space-y-4">
       <header className="rounded-xl border border-border bg-surface p-5" data-testid="lesson-header">
@@ -155,7 +205,7 @@ function LessonContent({ book, lesson }: { book: LessonBook; lesson: FoundLesson
             </bdi>
           </p>
         ) : null}
-        {lesson.goals.length ? (
+        {!built && lesson.goals.length ? (
           <div className="mt-4" data-testid="lesson-goals">
             <p className="font-bold">{t('lessons.lesson.goals')}</p>
             <ul className="mt-2 space-y-1.5">
@@ -168,6 +218,28 @@ function LessonContent({ book, lesson }: { book: LessonBook; lesson: FoundLesson
                 </li>
               ))}
             </ul>
+          </div>
+        ) : null}
+        {built && isOwner ? (
+          <div
+            className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-3 text-sm"
+            data-testid="lesson-status"
+          >
+            <span className={state === 'ready' ? 'text-[var(--sl-ready)]' : 'text-[var(--sl-draft)]'}>
+              {t(`lessons.build.state.${state}`)}
+            </span>
+            <button
+              type="button"
+              onClick={() => void setReady(state !== 'ready')}
+              className={
+                state === 'ready'
+                  ? 'rounded-lg px-3 py-1 text-muted hover:text-text'
+                  : 'sl-btn-primary rounded-lg px-3 py-1 font-medium'
+              }
+              data-testid="lesson-ready"
+            >
+              {state === 'ready' ? t('lessons.build.backToDraft') : t('lessons.build.approve')}
+            </button>
           </div>
         ) : null}
       </header>
@@ -186,25 +258,53 @@ function LessonContent({ book, lesson }: { book: LessonBook; lesson: FoundLesson
         </ul>
       </section>
 
-      <p className="sl-tip flex items-start gap-2 p-4 text-sm" data-testid="lesson-pending">
-        <Icon name="info" size={16} className="mt-1 shrink-0 text-[var(--sl-primary)]" />
-        {t('lessons.lesson.pending')}
-      </p>
+      {built && doc.data ? (
+        <LessonView lesson={doc.data} lang={book.targetLang} audioFor={audioFor} onPage={onPage} />
+      ) : null}
+
+      {isOwner ? (
+        <section className="rounded-xl border border-border bg-surface p-5" data-testid="lesson-build">
+          <h2 className="font-bold">{built ? t('lessons.build.rebuildTitle') : t('lessons.build.title')}</h2>
+          {!built ? <p className="mt-1 text-sm text-muted">{t('lessons.build.hint')}</p> : null}
+          <div className="mt-3">
+            {book.map?.status === 'approved' ? (
+              <BuildControls book={book} lessonId={lesson.id} />
+            ) : (
+              <p className="text-sm text-[var(--sl-draft)]">{t('lessons.build.needApproval')}</p>
+            )}
+          </div>
+        </section>
+      ) : !built ? (
+        <p className="sl-tip p-4 text-sm" data-testid="lesson-pending">
+          {t('lessons.lesson.pending')}
+        </p>
+      ) : null}
     </div>
   );
 }
 
 /** The book's pages of this lesson: a tab per page, zoom, sticky picture (BRAND_GUIDE §5.2). */
-function BookPanel({ book, lesson, onClose }: { book: LessonBook; lesson: MapLesson; onClose: () => void }) {
+function BookPanel({
+  book,
+  lesson,
+  pageId,
+  onPageId,
+  onClose,
+}: {
+  book: LessonBook;
+  lesson: MapLesson;
+  pageId: string | null;
+  onPageId: (id: string) => void;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const offset = book.map?.pageOffset ?? { book: 0, workbook: 0 };
   const pages: PageEntry[] = [
     ...lesson.bookPages.map((n) => book.pages.find((p) => p.kind === 'book' && p.n === n)),
     ...lesson.workbookPages.map((n) => book.pages.find((p) => p.kind === 'workbook' && p.n === n)),
   ].filter((p): p is PageEntry => Boolean(p));
-  const [active, setActive] = useState(0);
   const [zoom, setZoom] = useState(1);
-  const page = pages[Math.min(active, pages.length - 1)];
+  const page = pages.find((p) => p.id === pageId) ?? pages[0];
   const label = (p: PageEntry) => t(`lessons.lesson.tab.${p.kind}`, { n: fmtNum(p.n + offset[p.kind]) });
 
   return (
@@ -215,13 +315,13 @@ function BookPanel({ book, lesson, onClose }: { book: LessonBook; lesson: MapLes
     >
       <div className="flex flex-wrap items-center gap-1.5">
         <div role="tablist" className="flex flex-wrap gap-1.5">
-          {pages.map((p, i) => (
+          {pages.map((p) => (
             <button
               key={p.id}
               type="button"
               role="tab"
               aria-selected={p === page}
-              onClick={() => setActive(i)}
+              onClick={() => onPageId(p.id)}
               className={`rounded-lg border px-2.5 py-1 text-sm ${
                 p === page
                   ? 'border-transparent bg-[var(--sl-primary)] text-[var(--sl-on-primary)]'

@@ -113,7 +113,9 @@ describe('lesson books', () => {
     expect(ids[0]).toBe('book-001');
     expect(ids.some((id) => id.startsWith('wb-'))).toBe(true);
     expect(book.pages.find((p) => p.kind === 'book')?.hasText).toBe(true);
-    expect(book.pages.find((p) => p.kind === 'workbook')?.hasText).toBe(false);
+    // The scanned workbook is read with French OCR (its data is installed).
+    expect(book.pages.find((p) => p.kind === 'workbook')).toMatchObject({ ocr: true });
+    expect((book as LessonBook & { ocrAvailable: boolean }).ocrAvailable).toBe(true);
 
     const picture = await fetch(`${base}/taxi-1/pages/book-001.webp`);
     expect(picture.status).toBe(200);

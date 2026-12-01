@@ -271,6 +271,9 @@ importers:
 
   packages/lessons:
     dependencies:
+      '@dozabaneh/shared':
+        specifier: workspace:*
+        version: link:../shared
       '@dozabaneh/text':
         specifier: workspace:*
         version: link:../text
@@ -293,6 +296,9 @@ importers:
         specifier: ^1.0.0
         version: 1.0.0
       '@tesseract.js-data/fas':
+        specifier: ^1.0.0
+        version: 1.0.0
+      '@tesseract.js-data/fra':
         specifier: ^1.0.0
         version: 1.0.0
       pdfjs-dist:
@@ -2017,6 +2023,9 @@ packages:
 
   '@tesseract.js-data/fas@1.0.0':
     resolution: {integrity: sha512-TA2y9dabKPx5Uy9LHvsrkwljJfbyGhtHlfyLyNob6oYz2rTnj02cygUwFrGqlog5MRNSZOebJ9fzzrMuNHJSDQ==}
+
+  '@tesseract.js-data/fra@1.0.0':
+    resolution: {integrity: sha512-pp58gMaoyidoBBLd5y5rnf0WW0Y1994QrGqZrYatITqIU/AReUJMykD+YY3JDgvnmgz7uAx1UmhjjuyEmV8JEA==}
 
   '@testing-library/dom@10.4.2':
     resolution: {integrity: sha512-yzr2S9HyAIdhz2/6qHgbs665Q7PKVcDF05vsOlHPxG1mo36gKVesdYVeDLnXgfjJ03CrKRk08knc6+E/9m8v2Q==}
@@ -5045,6 +5054,8 @@ snapshots:
   '@tesseract.js-data/eng@1.0.0': {}
 
   '@tesseract.js-data/fas@1.0.0': {}
+
+  '@tesseract.js-data/fra@1.0.0': {}
 
   '@testing-library/dom@10.4.2':
     dependencies:

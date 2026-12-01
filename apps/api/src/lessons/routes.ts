@@ -3,6 +3,7 @@ import { mkdir, open, rename, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import {
+  allLessons,
   BookMapEditSchema,
   detectFormat,
   extensionOf,
@@ -19,6 +20,7 @@ import { API_PREFIX } from '@dozabaneh/shared';
 import type { FastifyInstance } from 'fastify';
 import type { AppContext } from '../app';
 import { httpError } from '../routes/errors';
+import { LessonBuilder, readGlossary } from './builder';
 import { LessonIngest } from './ingest';
 import { isMapEngine } from './map';
 import { newSourceId } from './store';
@@ -39,8 +41,15 @@ const P = `${API_PREFIX}/lessons/books`;
 const PAGE_FILE = /^(?:thumbs\/)?(?:book|wb)-\d{3,}\.webp$|^text\/(?:book|wb)-\d{3,}\.json$/;
 
 export async function lessonRoutes(app: FastifyInstance, { ctx }: { ctx: AppContext }): Promise<void> {
-  const { lessons: library, lessonIngest: ingest, lessonMaps: maps, config } = ctx;
-  const view = (book: LessonBook) => ({ ...book, ingest: ingest.view(book), mapJob: maps.job(book.slug) });
+  const { lessons: library, lessonIngest: ingest, lessonMaps: maps, lessonBuilder: builder, config } = ctx;
+  const view = (book: LessonBook) => ({
+    ...book,
+    ingest: ingest.view(book),
+    mapJob: maps.job(book.slug),
+    lessonStates: builder.states(book),
+    /** Scanned pages of this book's language can be read (its OCR data is installed). */
+    ocrAvailable: Boolean(LessonIngest.ocrLanguage(book.targetLang)),
+  });
 
   app.get(P, async () => ({
     books: library.list().map((b) => ({ ...summarize(b), ingest: ingest.view(b) })),
@@ -198,6 +207,56 @@ export async function lessonRoutes(app: FastifyInstance, { ctx }: { ctx: AppCont
   app.post<{ Params: { slug: string } }>(`${P}/:slug/map/reopen`, async (req) => ({
     book: view(maps.reopen(req.params.slug)),
   }));
+
+  // ── Building lessons (phase 3) ────────────────────────────────────────────────────────────────────────────
+
+  app.get(`${API_PREFIX}/lessons/build-engines`, async () => {
+    const engines: { id: string; ready: boolean; model?: string }[] = maps.engines().filter((e) => e.id !== 'detect');
+    if (LessonBuilder.mockAllowed(ctx.providers)) engines.push({ id: 'mock', ready: true });
+    return { engines, default: engines.find((e) => e.ready)?.id ?? null };
+  });
+
+  app.post<{ Params: { slug: string }; Body: { lessons?: string[] | 'all'; engine?: string } }>(
+    `${P}/:slug/build`,
+    async (req, reply) => {
+      const book = library.require(req.params.slug);
+      const all = book.map ? allLessons(book.map).map((l) => l.id) : [];
+      const wanted = req.body?.lessons === 'all' || !req.body?.lessons ? all : req.body.lessons;
+      const engine = req.body?.engine;
+      if (!engine) throw httpError(400, 'ENGINE_NOT_READY');
+      builder.enqueue(book.slug, wanted, engine);
+      reply.code(202);
+      return { book: view(library.require(book.slug)) };
+    },
+  );
+
+  app.post<{ Params: { slug: string }; Body: { lesson?: string } }>(`${P}/:slug/build/cancel`, async (req) => {
+    const book = library.require(req.params.slug);
+    builder.cancel(book.slug, req.body?.lesson);
+    return { book: view(book) };
+  });
+
+  app.get<{ Params: { slug: string; id: string } }>(`${P}/:slug/lessons/:id`, async (req) => {
+    library.require(req.params.slug);
+    const lesson = builder.lesson(req.params.slug, req.params.id);
+    if (!lesson) throw httpError(404, 'LESSON_NOT_BUILT');
+    return { lesson };
+  });
+
+  app.post<{ Params: { slug: string; id: string }; Body: { ready?: boolean } }>(
+    `${P}/:slug/lessons/:id/status`,
+    async (req) => {
+      library.require(req.params.slug);
+      return {
+        lesson: builder.setStatus(req.params.slug, req.params.id, req.body?.ready === false ? 'draft' : 'ready'),
+      };
+    },
+  );
+
+  app.get<{ Params: { slug: string } }>(`${P}/:slug/glossary`, async (req) => {
+    library.require(req.params.slug);
+    return { entries: readGlossary(library.dir(req.params.slug)) };
+  });
 
   // ── CD audio: the owner's tracks, with byte ranges so the player can seek ──────────────────────────────────
 

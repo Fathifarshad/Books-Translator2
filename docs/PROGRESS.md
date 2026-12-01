@@ -318,7 +318,16 @@ Plan: `docs/INTEGRATION_PLAN.md`; requirements `docs/study-lessons/PRD.md` §11 
   hideable) with goals and the lesson's CD tracks (normal/slow, seek). Tracks served with byte ranges.
   Tests: `packages/lessons/src/map.test.ts`, `packages/ai/src/engine/lesson-map.test.ts`,
   `apps/api/src/lessons-map.test.ts`, e2e `lessons-map.spec.ts`; screens `docs/screens/lessons/`.
-- [ ] Phase 3 — generation pipeline + lesson schema + lesson viewer (split view, no sound)
+- [x] Phase 3 — lesson builder + schema + viewer (2026-11-30): French OCR for scanned pages (`@tesseract.js-data/fra`,
+  owner approved; pages without a text layer are read while drawn, or later with «خواندن متن صفحه‌های اسکن‌شده»);
+  lesson schema `packages/shared/src/lesson-content.ts` (language-neutral keys) + `packages/lessons/src/lesson.ts`;
+  tasks `lesson_extract` (`prompts/lessons/extract_raw.md`) and `lesson_build` in 8 parts (`lesson_builder.md`,
+  transliteration `prompts/lessons/translit/fr.md` — for the owner's approval); builder queue in book order with
+  cached answers, resumable, per-lesson state; `glossary.json`; summaries for later lessons; viewer
+  (`features/lessons/renderer/`): recall, intro, listening-first dialogue, expressions, noticing grammar with table
+  and ⚠, vocabulary cards, pronunciation, exercises checked in the page (choices, normalized text, dictation diff),
+  summary with «می‌توانم…»; IPA / transliteration / second translation can be hidden; book panel follows the section.
+  Tests: `packages/lessons/src/grade.test.ts`, `apps/api/src/lessons-build.test.ts`, e2e lesson build (mock engine).
 - [ ] Phase 4 — voices (Edge TTS, Windows), word popover, glossary
 - [ ] Phase 5 — exercises, progress, flashcards, summary
 - [ ] Phase 6 — review editor, regenerate a section

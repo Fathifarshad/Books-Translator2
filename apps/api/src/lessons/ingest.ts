@@ -2,14 +2,16 @@ import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   type Ingest,
+  isLessonLanguage,
   isPagedKind,
+  LESSON_LANGUAGES,
   type LessonBook,
   naturalCompare,
   PAGE_PREFIX,
   type PagedKind,
   type PageEntry,
 } from '@dozabaneh/lessons';
-import { type PageImageMeta, type PageImagesGroup, renderPagesInWorker } from '@dozabaneh/pdf';
+import { hasOcrData, type PageImageMeta, type PageImagesGroup, renderPagesInWorker } from '@dozabaneh/pdf';
 import type { FastifyBaseLogger } from 'fastify';
 import type { LessonLibrary } from './store';
 
@@ -59,6 +61,13 @@ export class LessonIngest {
     return run ? { ...book.ingest, state: 'running', done: run.done, total: run.total } : book.ingest;
   }
 
+  /** The OCR language of a textbook's language, when its data is installed (French: `fra`, ADR-049). */
+  static ocrLanguage(lang: string): string | undefined {
+    if (!isLessonLanguage(lang)) return undefined;
+    const code = LESSON_LANGUAGES[lang].ocr;
+    return hasOcrData(code) ? code : undefined;
+  }
+
   /** The worker's groups: student book then workbook, each kind's files in the order they were added. */
   static groups(book: LessonBook, dir: string): PageImagesGroup[] {
     const groups: PageImagesGroup[] = [];
@@ -85,6 +94,7 @@ export class LessonIngest {
     const book = this.library.require(slug);
     const dir = this.library.dir(slug);
     const groups = LessonIngest.groups(book, dir);
+    const ocrLang = LessonIngest.ocrLanguage(book.targetLang);
     const now = new Date().toISOString();
     if (!groups.length) {
       this.library.update(slug, (b) => ({
@@ -104,7 +114,7 @@ export class LessonIngest {
     const save = (ingest: Ingest) => this.library.update(slug, (b) => ({ ...b, pages: pages.map(toEntry), ingest }));
 
     renderPagesInWorker(
-      { outDir: join(dir, 'pages'), groups, resume: true },
+      { outDir: join(dir, 'pages'), groups, resume: true, ...(ocrLang ? { ocrLang } : {}) },
       {
         signal: run.controller.signal,
         onTotal: (total) => {
@@ -177,6 +187,7 @@ function toEntry(meta: PageImageMeta): PageEntry {
     width: meta.width,
     height: meta.height,
     hasText: meta.hasText,
+    ...(meta.ocr ? { ocr: true as const } : {}),
     ...(meta.failed ? { failed: true as const } : {}),
   };
 }

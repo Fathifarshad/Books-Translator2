@@ -11,6 +11,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@dozabaneh/shared": "workspace:*",
     "@dozabaneh/text": "workspace:*",
     "zod": "^4.6.5"
   }

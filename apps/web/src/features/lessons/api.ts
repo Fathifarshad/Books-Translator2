@@ -4,6 +4,8 @@ import type {
   LessonBookInput,
   LessonBookSummary,
   LessonBookUpdate,
+  LessonDoc,
+  LessonState,
   SourceFile,
   SourceKind,
 } from '@dozabaneh/lessons';
@@ -22,7 +24,11 @@ export interface MapJob {
 }
 
 /** A book as the server shows it: with the live map proposal. */
-export type LessonBookView = LessonBook & { mapJob: MapJob | null };
+export type LessonBookView = LessonBook & {
+  mapJob: MapJob | null;
+  ocrAvailable: boolean;
+  lessonStates: Record<string, LessonState>;
+};
 
 export interface MapEngineOption {
   id: string;
@@ -61,6 +67,24 @@ export const lessonsApi = {
     ),
   approveMap: (slug: string) =>
     request<{ book: LessonBookView }>(`${BASE}/${slug}/map/approve`, { method: 'POST' }).then((r) => r.book),
+  buildEngines: () => request<{ engines: MapEngineOption[]; default: string | null }>('/lessons/build-engines'),
+  build: (slug: string, lessons: string[] | 'all', engine: string) =>
+    request<{ book: LessonBookView }>(`${BASE}/${slug}/build`, {
+      method: 'POST',
+      body: JSON.stringify({ lessons, engine }),
+    }).then((r) => r.book),
+  cancelBuild: (slug: string, lesson?: string) =>
+    request<{ book: LessonBookView }>(`${BASE}/${slug}/build/cancel`, {
+      method: 'POST',
+      body: JSON.stringify(lesson ? { lesson } : {}),
+    }).then((r) => r.book),
+  lesson: (slug: string, id: string) =>
+    request<{ lesson: LessonDoc }>(`${BASE}/${slug}/lessons/${id}`).then((r) => r.lesson),
+  setLessonReady: (slug: string, id: string, ready: boolean) =>
+    request<{ lesson: LessonDoc }>(`${BASE}/${slug}/lessons/${id}/status`, {
+      method: 'POST',
+      body: JSON.stringify({ ready }),
+    }).then((r) => r.lesson),
   reopenMap: (slug: string) =>
     request<{ book: LessonBookView }>(`${BASE}/${slug}/map/reopen`, { method: 'POST' }).then((r) => r.book),
 };
@@ -114,8 +138,12 @@ export function useLessonBook(slug: string) {
   return useQuery({
     queryKey: lessonBookKey(slug),
     queryFn: () => lessonsApi.get(slug),
-    refetchInterval: (q) =>
-      q.state.data?.ingest.state === 'running' || q.state.data?.mapJob?.state === 'running' ? 1000 : false,
+    refetchInterval: (q) => {
+      const b = q.state.data;
+      if (!b) return false;
+      const building = Object.values(b.lessonStates ?? {}).some((s) => s.state === 'queued' || s.state === 'building');
+      return b.ingest.state === 'running' || b.mapJob?.state === 'running' || building ? 1000 : false;
+    },
   });
 }
 
@@ -135,5 +163,10 @@ const KNOWN = new Set([
   'NOTHING_DETECTED',
   'ENGINE_NOT_READY',
   'NO_PAGES',
+  'NO_TEXT',
+  'MAP_NOT_APPROVED',
+  'LESSON_NOT_FOUND',
+  'LESSON_NOT_BUILT',
+  'BUILD_FAILED',
 ]);
 export const errorCode = (err: unknown) => (err instanceof ApiError && KNOWN.has(err.code) ? err.code : 'UNKNOWN');

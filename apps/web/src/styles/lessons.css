@@ -19,8 +19,8 @@
   --sl-success-bg: #eaf6f0;
   --sl-success-edge: #bfe3cf;
 
-  --sl-ready: #1e8e5a;
-  --sl-draft: #b7791f;
+  --sl-ready: #17714a; /* BRAND #1E8E5A, darkened for AA on light surfaces */
+  --sl-draft: #8a5a0f; /* BRAND #B7791F, darkened for AA (as ADR-024) */
   --sl-building: #1f4e9c;
 
   --sl-font-target: "Literata Variable", "Literata", "Source Serif 4", "Noto Serif", Georgia, serif;
@@ -96,4 +96,24 @@
   background: var(--sl-success-bg);
   border: 1px solid var(--sl-success-edge);
   border-radius: 8px;
+}
+
+/* Teacher's prose (Markdown in the explanation language). */
+[data-module="lessons"] .sl-md p + p {
+  margin-block-start: 0.6em;
+}
+
+[data-module="lessons"] .sl-md ul,
+[data-module="lessons"] .sl-md ol {
+  margin-block: 0.4em;
+  padding-inline-start: 1.25em;
+  list-style: disc;
+}
+
+[data-module="lessons"] .sl-md strong {
+  font-weight: 700;
+}
+
+[data-module="lessons"] .sl-md bdi.sl-target {
+  font-size: 1.05em;
 }

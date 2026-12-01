@@ -71,6 +71,8 @@ export default defineConfig({
         OPENROUTER_BASE_URL: `${FAKE}/openrouter/api/v1`,
         OPENROUTER_AUTH_URL: `${FAKE}/openrouter/auth`,
         TUTOR_ENGINE: 'local',
+        // «درسنامه آموزشی» lessons are built by the mock engine in tests (ADR-049).
+        LESSONS_MOCK: '1',
         // Never run the real `claude` program (and never spend the user's Claude plan) in a test.
         CLAUDE_CLI: fileURLToPath(new URL('../api/src/testing/fake-claude-cli.mjs', import.meta.url)),
       },

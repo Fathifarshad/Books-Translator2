@@ -13,6 +13,7 @@ import { ensureLocalUser, seedBundle } from './db/repo';
 import { EventBus } from './events';
 import { FontRegistry, systemFontDirs } from './fonts/registry';
 import { JobRunner, pipelineCtx } from './jobs/runner';
+import { LessonBuilder } from './lessons/builder';
 import { LessonIngest } from './lessons/ingest';
 import { LessonMapService } from './lessons/map';
 import { lessonRoutes } from './lessons/routes';
@@ -59,6 +60,7 @@ export interface AppContext {
   lessons: LessonLibrary;
   lessonIngest: LessonIngest;
   lessonMaps: LessonMapService;
+  lessonBuilder: LessonBuilder;
 }
 
 export interface BuildOptions {
@@ -95,6 +97,7 @@ export async function buildApp(
   const lessons = new LessonLibrary(join(config.dataDir, 'lessons-library'));
   const lessonIngest = new LessonIngest(lessons, app.log);
   const lessonMaps = new LessonMapService({ library: lessons, providers, log: app.log });
+  const lessonBuilder = new LessonBuilder({ library: lessons, providers, log: app.log });
   const ctx: AppContext = {
     config,
     db,
@@ -108,6 +111,7 @@ export async function buildApp(
     lessons,
     lessonIngest,
     lessonMaps,
+    lessonBuilder,
     runner: undefined as unknown as JobRunner,
   };
   ctx.runner = new JobRunner({ db, bus, config, providers, tts, fonts, log: app.log });
@@ -179,6 +183,7 @@ export async function buildApp(
     ctx.runner.stop();
     poller.stop();
     lessonIngest.stopAll();
+    lessonBuilder.stopAll();
     db.$client.close();
   });
   return Object.assign(app, { ctx }) as unknown as FastifyInstance & { ctx: AppContext };

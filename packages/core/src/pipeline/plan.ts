@@ -83,6 +83,8 @@ export const TASK_PRIORITY: Record<AgentTask, number> = {
   cover_blurb: 900,
   /** Asked for directly by the lessons module (ADR-049), never queued. */
   lesson_map: 900,
+  lesson_extract: 900,
+  lesson_build: 900,
 };
 export const PRIORITY_BOOST = 500;
 

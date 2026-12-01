@@ -17,6 +17,8 @@ export const PROMPT_REFS: Record<AgentTask, string> = {
   cover_design: 'prompts/cover.md',
   cover_blurb: 'prompts/cover-blurb.md',
   lesson_map: 'prompts/lessons/book_map.md',
+  lesson_extract: 'prompts/lessons/extract_raw.md',
+  lesson_build: 'prompts/lessons/lesson_builder.md',
 };
 
 /** The style guide of a target language (registry entry `styleGuide`), if it has one. */

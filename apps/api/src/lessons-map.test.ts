@@ -3,11 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BookMap, LessonBook } from '@dozabaneh/lessons';
 import type { LessonMapTaskResult } from '@dozabaneh/shared';
-import PDFDocument from 'pdfkit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from './app';
 import { readConfig } from './config';
 import { LessonMapService } from './lessons/map';
+import { TEXTBOOK, textbookPdf, WORKBOOK } from './testing/textbook';
 
 /**
  * «نقشهٔ کتاب» (ADR-049, phase 2): proposals by detection and by an engine, the owner's edits, approval, and the CD
@@ -18,45 +18,8 @@ const config = readConfig({ LOG_LEVEL: 'silent', WEB_ORIGIN: 'http://localhost:5
 const app = await buildApp(config, { startRunner: false });
 let base = '';
 
-/** A textbook: contents, unit openers, lessons with heads, a track reference on lesson 1, an alphabet page. */
-function textbook(pages: string[][]): Promise<Uint8Array> {
-  return new Promise((resolve) => {
-    const doc = new PDFDocument({ size: 'A5', margin: 40 });
-    const chunks: Buffer[] = [];
-    doc.on('data', (c: Buffer) => chunks.push(c));
-    doc.on('end', () => resolve(new Uint8Array(Buffer.concat(chunks))));
-    pages.forEach((lines, i) => {
-      if (i) doc.addPage();
-      lines.forEach((line, k) => {
-        doc.fontSize(k === 0 ? 18 : 11).text(line, 40, 40 + k * 30);
-      });
-    });
-    doc.end();
-  });
-}
-
-const BOOK = [
-  [
-    'Sommaire',
-    'Unité 1 Rencontres',
-    'Leçon 1 Bienvenue ! 3',
-    'Leçon 2 Qui est-ce ? 5',
-    'Unité 2 Portraits',
-    'Leçon 3 Ça va ? 7',
-  ],
-  ['UNITÉ 1', 'Rencontres', 'Une unité pour se présenter et saluer les gens.'],
-  ['Leçon 1', 'Bienvenue !', 'Écoutez le dialogue (cd1-2) et répondez aux questions de la page.'],
-  ['Leçon 1', 'Savoir dire', 'Saluer quelqu’un et se présenter avec son prénom et sa ville.'],
-  ['Leçon 2', 'Qui est-ce ?', 'Regardez les photos et dites qui est sur chaque image du livre.'],
-  ['Leçon 2', 'Grammaire', 'Le verbe être au présent avec les pronoms sujets et des exemples.'],
-  ['UNITÉ 2', 'Leçon 3', 'Ça va ?', 'Écoutez et répétez les salutations avec les bonnes intonations.'],
-  ['Alphabet', 'A B C D E F G H I J K L M N O P Q R S T U V W X Y Z et les accents.'],
-];
-const WORKBOOK = [
-  ['Leçon 1', 'Complétez les phrases avec le bon mot de la liste suivante.'],
-  ['Leçon 2', 'Associez les questions et les réponses de la colonne de droite.'],
-  ['Leçon 3', 'Écrivez trois salutations pour le matin, le soir et la nuit.'],
-];
+const textbook = textbookPdf;
+const BOOK = TEXTBOOK;
 
 const api = (path = '') => `${base}/api/v1/lessons/books${path}`;
 const get = async (slug: string) =>

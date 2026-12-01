@@ -47,6 +47,8 @@ export const PageEntrySchema = z.object({
   width: z.number().int().nonnegative(),
   height: z.number().int().nonnegative(),
   hasText: z.boolean(),
+  /** The page's text was read with OCR (a scan or a photo). */
+  ocr: z.literal(true).optional(),
   failed: z.literal(true).optional(),
 });
 export type PageEntry = z.infer<typeof PageEntrySchema>;

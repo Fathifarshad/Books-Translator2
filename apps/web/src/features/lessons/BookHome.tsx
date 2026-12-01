@@ -1,16 +1,18 @@
-import type { LessonBook } from '@dozabaneh/lessons';
+import type { LessonStateName } from '@dozabaneh/lessons';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Icon } from '../../components/Icon';
 import { fmtNum, uiDigits } from '../../lib/format';
 import { useIsOwner } from '../auth/access';
+import type { LessonBookView } from './api';
+import { BuildControls } from './BuildControls';
 
 /**
  * «خانهٔ کتاب» (BRAND_GUIDE §5.1): the units and their lessons as cards in two columns — number in a blue square,
  * Persian title, the book's title in grey, state — and the pages outside the lessons. Before a map exists it invites
  * the owner to make one.
  */
-export function BookHome({ book }: { book: LessonBook }) {
+export function BookHome({ book }: { book: LessonBookView }) {
   const { t } = useTranslation();
   const isOwner = useIsOwner();
   const map = book.map;
@@ -58,6 +60,13 @@ export function BookHome({ book }: { book: LessonBook }) {
         ) : null}
       </div>
 
+      {approved && isOwner ? (
+        <div className="rounded-xl border border-border bg-surface p-4" data-testid="build-all">
+          <p className="mb-2 font-bold">{t('lessons.build.allTitle')}</p>
+          <BuildControls book={book} />
+        </div>
+      ) : null}
+
       {map.extras.some((e) => e.kind === 'first_steps') ? (
         <div className="sl-success flex items-center gap-3 p-4" data-testid="first-steps">
           <span className="inline-flex size-9 items-center justify-center rounded-lg bg-[var(--sl-ready)] text-white">
@@ -102,7 +111,7 @@ export function BookHome({ book }: { book: LessonBook }) {
                     ) : null}
                   </span>
                   <span className="flex flex-col items-end gap-1 text-xs">
-                    <span className="text-[var(--sl-draft)]">{t('lessons.home.notBuilt')}</span>
+                    <StateLabel state={book.lessonStates[lesson.id]?.state ?? 'none'} />
                     {lesson.tracks.length ? (
                       <span
                         className="inline-flex items-center gap-0.5 text-muted"
@@ -120,5 +129,28 @@ export function BookHome({ book }: { book: LessonBook }) {
         </div>
       ))}
     </section>
+  );
+}
+
+const STATE_COLOR: Record<LessonStateName, string> = {
+  none: 'text-muted',
+  queued: 'text-muted',
+  building: 'text-[var(--sl-building)]',
+  draft: 'text-[var(--sl-draft)]',
+  ready: 'text-[var(--sl-ready)]',
+  failed: 'text-danger',
+  interrupted: 'text-[var(--sl-draft)]',
+};
+
+/** «آماده» · «پیش‌نویس» · «در حال ساخت» … — a word, never colour alone (BRAND_GUIDE §10). */
+function StateLabel({ state }: { state: LessonStateName }) {
+  const { t } = useTranslation();
+  return (
+    <span className={`inline-flex items-center gap-1 ${STATE_COLOR[state]}`} data-testid="lesson-state">
+      {state === 'building' ? (
+        <span className="size-2.5 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden />
+      ) : null}
+      {t(`lessons.build.state.${state}`)}
+    </span>
   );
 }

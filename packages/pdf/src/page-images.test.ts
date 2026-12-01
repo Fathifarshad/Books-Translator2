@@ -106,6 +106,35 @@ describe('page pictures in a worker', () => {
     expect(skipped.every(Boolean)).toBe(true);
   });
 
+  it('reads a scanned page with OCR when the book language has OCR data', async () => {
+    const outDir2 = join(tmp, 'ocr');
+    const pages: { id: string; hasText: boolean; ocr?: true }[] = [];
+    await renderPagesInWorker(
+      {
+        outDir: outDir2,
+        ocrLang: 'eng',
+        groups: [{ prefix: 'wb', items: [{ type: 'pdf', path: join(FIXTURES, 'scanned.pdf'), sourceId: 's' }] }],
+      },
+      { onPage: (p) => pages.push(p) },
+    );
+    expect(pages[0]).toMatchObject({ hasText: true, ocr: true });
+    const stored = JSON.parse(readFileSync(join(outDir2, 'text', 'wb-001.json'), 'utf8')) as StoredPageText;
+    expect(stored.ocr).toBe(true);
+    expect(stored.lines.map((l) => l.t).join(' ').length).toBeGreaterThan(30);
+    // A run that had no OCR data before reads the scan on resume; one that already tried keeps it.
+    const again: boolean[] = [];
+    await renderPagesInWorker(
+      {
+        outDir: outDir2,
+        ocrLang: 'eng',
+        resume: true,
+        groups: [{ prefix: 'wb', items: [{ type: 'pdf', path: join(FIXTURES, 'scanned.pdf'), sourceId: 's' }] }],
+      },
+      { onPage: (_p, skipped) => again.push(skipped) },
+    );
+    expect(again.every(Boolean)).toBe(true);
+  }, 120_000);
+
   it('stops at once when aborted', async () => {
     const controller = new AbortController();
     controller.abort();

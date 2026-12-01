@@ -7,6 +7,7 @@ export * from './golden';
 export * from './layout';
 export * from './lines';
 export * from './merge';
+export { hasOcrData } from './ocr';
 export * from './outline';
 export * from './page-images';
 export * from './page-images-client';

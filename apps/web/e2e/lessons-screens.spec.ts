@@ -76,6 +76,19 @@ test('study lessons screens', async ({ page, request }) => {
     },
   });
   await request.post(`${api}/${slug}/map/approve`);
+  // Lesson 11 built by the mock engine (placeholder words, the real layout).
+  await request.post(`${api}/${slug}/build`, { data: { lessons: ['u3l11'], engine: 'mock' } });
+  await expect
+    .poll(
+      async () =>
+        (
+          (await (await request.get(`${api}/${slug}`)).json()) as {
+            book: { lessonStates: Record<string, { state: string }> };
+          }
+        ).book.lessonStates.u3l11?.state,
+      { timeout: 60_000 },
+    )
+    .toBe('draft');
 
   for (const v of VARIANTS) {
     await page.setViewportSize(v.viewport);
@@ -103,6 +116,7 @@ test('study lessons screens', async ({ page, request }) => {
     await shot('map');
     await page.goto(`/lessons/${slug}/l/u3l11`);
     await expect(page.getByTestId('book-page').locator('img')).toBeVisible();
+    await page.getByTestId('show-text').click();
     await shot('lesson');
   }
 });
